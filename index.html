@@ -4,7 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Connect Four AI</title>
-<style>:root{color-scheme:light}</style>
+<style>:root{color-scheme:light}  #wrap { position: relative; }
+  #banner { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; overflow: hidden; border-radius: 14px; }
+  #banner.show { display: flex; }
+  #banner .card { background: #fff; border-radius: 14px; padding: 18px 28px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: pop .5s cubic-bezier(.2,1.6,.4,1); position: relative; z-index: 2; }
+  #banner .big { font-size: 1.8rem; font-weight: 800; margin: 0 0 4px; }
+  #banner .small { color: var(--muted); margin: 0 0 12px; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .cell.win { animation: glow .7s ease-in-out infinite alternate; }
+  @keyframes glow { to { box-shadow: 0 0 0 4px #fff, 0 0 20px 8px #fff; } }
+  #board.shake { animation: shake .5s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  .confetti { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; animation: fall linear forwards; z-index: 1; }
+  @keyframes fall { to { transform: translateY(560px) rotate(540deg); opacity: .2; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
 <style>
   :root { --blue: #1f4e9c; --red: #d62728; --yellow: #f2c80f; --ink: #1b1b1f; --muted: #5d6170; }
   * { box-sizing: border-box; }
@@ -47,7 +61,10 @@
     <button class="primary" id="newGame" disabled>New game</button>
   </div>
 
-  <div id="board" class="board-off"></div>
+  <div id="wrap">
+    <div id="board" class="board-off"></div>
+    <div id="banner"><div class="card"><p class="big" id="bigMsg"></p><p class="small" id="smallMsg"></p><button class="primary" id="again">Play again</button></div></div>
+  </div>
   <p id="status">Loading Python (first visit takes a few seconds)...</p>
   <p id="detail"></p>
 
@@ -68,8 +85,43 @@ function grid() {                       // grid[col][row] = 0, 1 or null; row 0 
   return g;
 }
 
+function winCells() {
+  const g = grid(), p = (moves.length - 1) % 2;
+  const at = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && g[c][r] === p;
+  for (let c = 0; c < COLS; c++)
+    for (let r = 0; r < ROWS; r++)
+      for (const [dc, dr] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+        const line = [0, 1, 2, 3].map(i => [c + i * dc, r + i * dr]);
+        if (line.every(([x, y]) => at(x, y))) return line;
+      }
+  return [];
+}
+
+function showEnd(kind) {
+  const big = document.getElementById("bigMsg"), small = document.getElementById("smallMsg");
+  if (kind === "human") { big.textContent = "You win!"; small.textContent = "You beat the AI."; confetti(); }
+  else if (kind === "ai") { big.textContent = "The AI wins!"; small.textContent = "Nice try. Want a rematch?";
+    boardEl.classList.remove("shake"); void boardEl.offsetWidth; boardEl.classList.add("shake"); }
+  else { big.textContent = "Draw!"; small.textContent = "Nobody got four in a row."; }
+  setTimeout(() => document.getElementById("banner").classList.add("show"), 900);
+}
+
+function confetti() {
+  const banner = document.getElementById("banner"), colours = ["#d62728", "#f2c80f", "#2ca02c", "#1f77b4", "#ff7f0e"];
+  for (let i = 0; i < 60; i++) {
+    const piece = document.createElement("span");
+    piece.className = "confetti";
+    piece.style.left = Math.random() * 100 + "%";
+    piece.style.background = colours[i % colours.length];
+    piece.style.animationDuration = 1.5 + Math.random() * 1.5 + "s";
+    piece.style.animationDelay = Math.random() * 0.5 + "s";
+    banner.appendChild(piece);
+  }
+}
+
 function render() {
   const g = grid(), last = moves.length ? moves[moves.length - 1] : -1;
+  const wins = over ? winCells().map(([c, r]) => c + "," + r) : [];
   boardEl.innerHTML = "";
   boardEl.className = (busy || over) ? "board-off" : "";
   for (let c = 0; c < COLS; c++) {
@@ -80,7 +132,8 @@ function render() {
       const cell = document.createElement("div");
       const p = g[c][r];
       cell.className = "cell" + (p === undefined ? "" : " p" + p) +
-                       (c === last && r === g[c].length - 1 ? " last" : "");
+                       (c === last && r === g[c].length - 1 ? " last" : "") +
+                       (wins.includes(c + "," + r) ? " win" : "");
       col.appendChild(cell);
     }
     boardEl.appendChild(col);
@@ -93,8 +146,9 @@ function checkOver() {
   const s = result();
   if (s === "play") return false;
   over = true;
-  if (s === "draw") statusEl.textContent = "Draw.";
-  else statusEl.textContent = ((moves.length - 1) % 2 === human) ? "You win!" : "The AI wins.";
+  if (s === "draw") { statusEl.textContent = "Draw."; showEnd("draw"); }
+  else if ((moves.length - 1) % 2 === human) { statusEl.textContent = "You win!"; showEnd("human"); }
+  else { statusEl.textContent = "The AI wins."; showEnd("ai"); }
   return true;
 }
 
@@ -122,6 +176,10 @@ function humanMove(c) {
 }
 
 function newGame() {
+  const banner = document.getElementById("banner");
+  banner.classList.remove("show");
+  banner.querySelectorAll(".confetti").forEach(e => e.remove());
+  boardEl.classList.remove("shake");
   moves = []; over = false; busy = false; detailEl.textContent = "";
   human = document.getElementById("aiFirst").checked ? 1 : 0;
   statusEl.textContent = human === 0 ? "Your turn: click a column." : "";
@@ -149,6 +207,7 @@ def game_status(moves):
 `);
     newBtn.disabled = false;
     newBtn.onclick = newGame;
+    document.getElementById("again").onclick = newGame;
     newGame();
   } catch (e) {
     statusEl.textContent = "Could not load Python in this browser: " + e;
