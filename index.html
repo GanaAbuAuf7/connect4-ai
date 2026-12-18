@@ -99,8 +99,8 @@ function winCells() {
 
 function showEnd(kind) {
   const big = document.getElementById("bigMsg"), small = document.getElementById("smallMsg");
-  if (kind === "human") { big.textContent = "You win!"; small.textContent = "You beat the AI."; confetti(); }
-  else if (kind === "ai") { big.textContent = "The AI wins!"; small.textContent = "Nice try. Want a rematch?";
+  if (kind === "human") { big.textContent = "You won!"; small.textContent = "Want a rematch?"; confetti(); }
+  else if (kind === "ai") { big.textContent = "AI won!"; small.textContent = "Want a rematch?";
     boardEl.classList.remove("shake"); void boardEl.offsetWidth; boardEl.classList.add("shake"); }
   else { big.textContent = "Draw!"; small.textContent = "Nobody got four in a row."; }
   setTimeout(() => document.getElementById("banner").classList.add("show"), 900);
