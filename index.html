@@ -49,15 +49,15 @@
 <body>
 <main>
   <h1>Connect Four AI</h1>
-  <p class="sub">CS152 final project. You are <span style="color:var(--red)">red</span>, click a column to play.</p>
+  <p class="sub">Can you beat the computer? You are <span style="color:var(--red)">red</span> and the AI is <span style="color:#c9a400">yellow</span>. Click any column to drop your piece.</p>
 
   <div class="controls">
-    <label>AI depth
+    <label>Difficulty
       <select id="depth">
-        <option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option>
+        <option value="2">Easy</option><option value="4">Medium</option><option value="6" selected>Hard</option><option value="7">Expert</option>
       </select>
     </label>
-    <label><input type="checkbox" id="aiFirst"> AI moves first</label>
+    <label><input type="checkbox" id="aiFirst"> Let the AI go first</label>
     <button class="primary" id="newGame" disabled>New game</button>
   </div>
 
@@ -65,7 +65,7 @@
     <div id="board" class="board-off"></div>
     <div id="banner"><div class="card"><p class="big" id="bigMsg"></p><p class="small" id="smallMsg"></p><button class="primary" id="again">Play again</button></div></div>
   </div>
-  <p id="status">Loading Python (first visit takes a few seconds)...</p>
+  <p id="status">Getting the AI ready, this takes a few seconds the first time...</p>
   <p id="detail"></p>
 
 </main>
@@ -146,23 +146,21 @@ function checkOver() {
   const s = result();
   if (s === "play") return false;
   over = true;
-  if (s === "draw") { statusEl.textContent = "Draw."; showEnd("draw"); }
-  else if ((moves.length - 1) % 2 === human) { statusEl.textContent = "You win!"; showEnd("human"); }
-  else { statusEl.textContent = "The AI wins."; showEnd("ai"); }
+  if (s === "draw") { statusEl.textContent = "It\u2019s a draw."; showEnd("draw"); }
+  else if ((moves.length - 1) % 2 === human) { statusEl.textContent = "You won!"; showEnd("human"); }
+  else { statusEl.textContent = "The AI won."; showEnd("ai"); }
   return true;
 }
 
 function aiMove() {
-  busy = true; statusEl.textContent = "AI is thinking..."; render();
+  busy = true; statusEl.textContent = "The AI is thinking..."; render();
   setTimeout(() => {
     const depth = +document.getElementById("depth").value;
-    const t0 = performance.now();
     const [col, nodes] = py.globals.get("ai_move")(moves, depth).toJs();
-    const ms = Math.round(performance.now() - t0);
-    moves.push(col);
+        moves.push(col);
     busy = false;
-    detailEl.textContent = `AI played column ${col + 1}: searched ${nodes.toLocaleString()} positions in ${ms} ms.`;
-    if (!checkOver()) statusEl.textContent = "Your turn.";
+    detailEl.textContent = `The AI played column ${col + 1} after looking at ${nodes.toLocaleString()} possible positions.`;
+    if (!checkOver()) statusEl.textContent = "Your turn!";
     render();
   }, 30);
 }
@@ -182,7 +180,7 @@ function newGame() {
   boardEl.classList.remove("shake");
   moves = []; over = false; busy = false; detailEl.textContent = "";
   human = document.getElementById("aiFirst").checked ? 1 : 0;
-  statusEl.textContent = human === 0 ? "Your turn: click a column." : "";
+  statusEl.textContent = human === 0 ? "Your turn! Click a column to start." : "";
   render();
   if (human === 1) aiMove();
 }
@@ -210,7 +208,7 @@ def game_status(moves):
     document.getElementById("again").onclick = newGame;
     newGame();
   } catch (e) {
-    statusEl.textContent = "Could not load Python in this browser: " + e;
+    statusEl.textContent = "Sorry, the game could not load in this browser. Try refreshing the page.";
   }
 }
 boot();
