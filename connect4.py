@@ -11,6 +11,9 @@ def cell_bit(col, row):
     return 1 << (col * H + row)
 
 
+# We store the board as two bitboards, one number for each player.
+# Each column uses 7 bits: 6 for the cells and 1 empty bit on top,
+# so a line of four can't wrap around into the next column.
 class Board:
     def __init__(self):
         self.bb = [0, 0]  # one bitboard per player
@@ -38,6 +41,8 @@ class Board:
         self.height[col] -= 1
         self.bb[self.to_move] ^= 1 << self.height[col]
 
+    # To check for a win, we shift the board in one direction and AND it with itself.
+    # If anything is still left after doing this twice, there are four in a row.
     @staticmethod
     def has_four(bb):
         for s in (1, H, H - 1, H + 1):  # vertical, horizontal, two diagonals
@@ -87,6 +92,8 @@ for c in range(COLS):
 CENTER_MASK = sum(cell_bit(3, r) for r in range(ROWS))
 
 
+# Our line-based heuristics look at all 69 lines of four. We give points for lines
+# with two or three of our pieces and take away points for the opponent's lines.
 def window_score(board, player, opp_three_weight):
     own, opp = board.bb[player], board.bb[1 - player]
     score = 0
@@ -133,6 +140,9 @@ def h3_combined(board, player):
 WIN = 1_000_000
 
 
+# Minimax: on our turn we take the highest value and on the opponent's turn the lowest.
+# When prune is True we also keep alpha and beta and stop early once alpha >= beta,
+# and when order is True we try the centre columns first so we can prune more.
 def minimax(board, depth, maximizing, root, heuristic, alpha, beta, prune, order, stats):
     stats[0] += 1
     # check for a win before evaluating the board
