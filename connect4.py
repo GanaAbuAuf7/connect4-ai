@@ -3,7 +3,7 @@ import random
 import time
 
 ROWS, COLS = 6, 7
-H = ROWS + 1  # seven bits per column, including one empty bit so lines don't wrap
+H = ROWS + 1
 CENTER_ORDER = [3, 2, 4, 1, 5, 0, 6]
 
 
@@ -155,7 +155,6 @@ def minimax(board, depth, maximizing, root, heuristic, alpha, beta, prune, order
         return heuristic(board, root)
 
     best = -math.inf if maximizing else math.inf
-    # with ordering on, we try the centre columns first to help with pruning
     for col in board.legal_moves(ordered=order):
         board.play(col)
         v = minimax(board, depth - 1, not maximizing, root, heuristic, alpha, beta, prune, order, stats)
