@@ -90,6 +90,7 @@ CENTER_MASK = sum(cell_bit(3, r) for r in range(ROWS))
 def window_score(board, player, opp_three_weight):
     own, opp = board.bb[player], board.bb[1 - player]
     score = 0
+    # only count lines where the other player has no pieces
     for w in WINDOWS:
         a = (own & w).bit_count()
         b = (opp & w).bit_count()
@@ -134,6 +135,7 @@ WIN = 1_000_000
 
 def minimax(board, depth, maximizing, root, heuristic, alpha, beta, prune, order, stats):
     stats[0] += 1
+    # check for a win before evaluating the board
     if board.last_mover_won():
         # prefer faster wins and slower losses
         return WIN + depth if 1 - board.to_move == root else -(WIN + depth)
@@ -143,10 +145,11 @@ def minimax(board, depth, maximizing, root, heuristic, alpha, beta, prune, order
         return heuristic(board, root)
 
     best = -math.inf if maximizing else math.inf
+    # with ordering on, we try the centre columns first to help with pruning
     for col in board.legal_moves(ordered=order):
         board.play(col)
         v = minimax(board, depth - 1, not maximizing, root, heuristic, alpha, beta, prune, order, stats)
-        board.undo()
+        board.undo()  # restore the board before trying the next move
         if maximizing:
             best = max(best, v)
             alpha = max(alpha, best)
@@ -154,7 +157,7 @@ def minimax(board, depth, maximizing, root, heuristic, alpha, beta, prune, order
             best = min(best, v)
             beta = min(beta, best)
         if prune and alpha >= beta:
-            break
+            break  # searching further cannot change the result
     return best
 
 
@@ -176,9 +179,10 @@ class MinimaxAgent:
         self.last_value = None
 
     def choose(self, board):
-        stats = [0]
+        stats = [0]  # node counter
         root = board.to_move
         alpha, best_val, best_col = -math.inf, -math.inf, None
+        # try every move and keep the one with the best minimax value
         for col in board.legal_moves(ordered=self.order):
             board.play(col)
             v = minimax(board, self.depth - 1, False, root, self.heuristic,
